@@ -101,11 +101,12 @@ namespace CAD.DTM
         {
             yield return new DtmExportAction("Validace DTM", "Kontrola stejnými pravidly jako na paletce validace DTM.",
                 () => DescribeValidation(validate()));
+            // The file is written even when validation fails, so the user can inspect it; signing still requires success.
             yield return new DtmExportAction("Zápis souboru: " + Path.GetFileName(outputPath), outputPath, () =>
             {
                 export();
                 return new DtmExportActionResult(DtmExportActionStatus.Passed, "Soubor byl úspěšně zapsán.");
-            });
+            }, requiresPreviousSuccess: false);
             if (validateGadFiles != null)
                 yield return new DtmExportAction("Kontrola náležitostí GAD DTM",
                     "Existence a názvy příloh podle metodiky ČÚZK 2.1, kapitola 5.2.", validateGadFiles,

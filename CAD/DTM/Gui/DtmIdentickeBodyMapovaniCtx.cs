@@ -60,7 +60,7 @@ namespace CAD.DTM.Gui
             bod = null;
             var iBod = element as DtmIdentickyBodElement;
             if (iBod == null || filter(iBod)) return false;
-            var iPoint = iBod.Geometry as DtmPointGeometry;
+            var iPoint = iBod.Geometry?.Geometries?.OfType<DtmPointGeometry>().FirstOrDefault();
             if (iPoint == null) return false;
             cislo = iBod.CisloBodu;
             bod = iPoint.Point;

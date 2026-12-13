@@ -41,11 +41,58 @@ namespace CAD.DTM.Elements
         {
             if (!_values.TryGetValue(path, out var value)) return default;
             var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-            if (type == typeof(string)) return (T)(object)value;
-            if (type.IsEnum) return (T)Enum.ToObject(type, long.Parse(value, CultureInfo.InvariantCulture));
-            if (type == typeof(bool)) return (T)(object)XmlConvert.ToBoolean(value);
-            if (type == typeof(DateTime)) return (T)(object)XmlConvert.ToDateTime(value, XmlDateTimeSerializationMode.RoundtripKind);
-            return (T)Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
+            // A value being typed in the editor (e.g. "2." for an integer) is not representable: no typed value.
+            return TryConvert(value, type, out var result) && result != null ? (T)result : default;
+        }
+
+        /// <summary>Converts XSD text to a typed value without throwing; false when the text is not a valid value of the type.</summary>
+        static bool TryConvert(string text, Type type, out object value)
+        {
+            value = null;
+            if (type == typeof(string)) { value = text; return true; }
+            if (text == null) return false;
+            text = text.Trim();
+            if (type.IsEnum)
+            {
+                if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)) return false;
+                value = Enum.ToObject(type, number);
+                return true;
+            }
+            if (type == typeof(bool))
+            {
+                if (text is "true" or "1") value = true;
+                else if (text is "false" or "0") value = false;
+                return value != null;
+            }
+            if (type == typeof(DateTime))
+            {
+                if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)) return false;
+                value = date;
+                return true;
+            }
+            if (type == typeof(double) || type == typeof(float))
+            {
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real)) return false;
+                value = type == typeof(float) ? (float)real : real;
+                return true;
+            }
+            if (type.IsPrimitive || type == typeof(decimal))
+            {
+                // Integers accept only whole numbers within the range of the type.
+                if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return false;
+                if (type != typeof(decimal))
+                {
+                    if (number != decimal.Truncate(number)) return false;
+                    var min = type.GetField("MinValue")?.GetValue(null);
+                    var max = type.GetField("MaxValue")?.GetValue(null);
+                    if (min == null || max == null || type == typeof(char)) return false;
+                    if (number < Convert.ToDecimal(min, CultureInfo.InvariantCulture) || number > Convert.ToDecimal(max, CultureInfo.InvariantCulture)) return false;
+                }
+                value = Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
+                return true;
+            }
+            try { value = Convert.ChangeType(text, type, CultureInfo.InvariantCulture); return true; }
+            catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return false; }
         }
 
         public void Set<T>(string path, T value)
@@ -378,11 +425,13 @@ namespace CAD.DTM.Elements
                 return (() => { var value = property != null ? property.GetValue(owner) : field.GetValue(owner); return value == null ? null : Format(value); }, text =>
                 {
                     var scalar = Nullable.GetUnderlyingType(memberType) ?? memberType;
-                    object value = text == null ? (memberType.IsValueType && Nullable.GetUnderlyingType(memberType) == null ? Activator.CreateInstance(memberType) : null)
-                        : scalar.IsEnum ? Enum.ToObject(scalar, long.Parse(text, CultureInfo.InvariantCulture))
-                        : scalar == typeof(bool) ? XmlConvert.ToBoolean(text)
-                        : scalar == typeof(DateTime) ? XmlConvert.ToDateTime(text, XmlDateTimeSerializationMode.RoundtripKind)
-                        : Convert.ChangeType(text, scalar, CultureInfo.InvariantCulture);
+                    // An empty value (xsi:nil, e.g. DatumZmeny of JVF DTM 1.5) has no typed counterpart.
+                    if (text != null && text.Length == 0 && scalar != typeof(string)) text = null;
+                    object value;
+                    if (text == null) value = memberType.IsValueType && Nullable.GetUnderlyingType(memberType) == null ? Activator.CreateInstance(memberType) : null;
+                    // An invalid value (e.g. "2." while typing an integer) keeps the typed member unchanged;
+                    // the editor marks the text against the XSD.
+                    else if (!TryConvert(text, scalar, out value)) return;
                     if (property?.CanWrite == true) property.SetValue(owner, value);
                     else if (field != null) field.SetValue(owner, value);
                 });

@@ -145,7 +145,7 @@ namespace CAD.DTM
         }
         DtmPoint GetPoint(DtmIdentickyBodElement element)
         {
-            return ((DtmPointGeometry)element.Geometry).Point;
+            return element.Geometry.GetDrawGeometry<DtmPointGeometry>().Point;
         }
         void AddLine(string line)
         {
