@@ -5,7 +5,6 @@ using System.Windows.Forms;
 using CAD.Canvas;
 using CAD.Export;
 using CAD.Utils;
-using System.Xml;
 using CAD.Images;
 using GeoBase.Utils;
 using Rectangle = System.Drawing.Rectangle;
@@ -13,7 +12,7 @@ using KeyEventArgs = System.Windows.Forms.KeyEventArgs;
 
 namespace CAD.BackgrounImages
 {
-    class BackgrounImage : IDrawObject, ISerialize
+    class BackgrounImage : IDrawObject
     {
                 public BackgrounImage(string aLocation)
         {
@@ -132,12 +131,5 @@ namespace CAD.BackgrounImages
         public bool Selected { get; set; }
         public bool Highlighted { get; set; }
         public Type PropPageType { get; }
-
-        public void GetObjectData(XmlWriter wr)
-        {
-        }
-        public void AfterSerializedIn()
-        {
-        }
             }
 }

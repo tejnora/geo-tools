@@ -160,6 +160,9 @@ namespace VFK
         public VFKDataContext VFKDataContext { get; set; }
         public IModel Model { get; private set; }
 
+        /// <summary>The model is not part of the saved data: a loaded project attaches its own.</summary>
+        internal void AttachModel(IModel model) => Model = model;
+
         
         
         public Header Header { get; set; }

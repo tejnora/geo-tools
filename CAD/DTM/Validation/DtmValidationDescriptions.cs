@@ -66,9 +66,9 @@ namespace CAD.DTM.Validation
                 "Za překryv se nepovažují zcela identické objekty (řeší 3.6 Duplicity). Samostatně se kontrolují: konstrukční linie (vstupující do odvozených ploch), mostní konstrukce, provozní plocha tunelu, provozní plocha podchodu. Svislé hrany nevstupují.",
             ["DtmLineCrossingRule"] = "3.3 Kolize prvků – křížení.\n\n" +
                 "Každá linie může začínat nebo končit pouze v počátečním nebo koncovém bodu jiné linie (ne na lomovém bodě). Jinak jde o nepovolené křížení. Křížení je bodový průnik s nulovou délkou. " +
-                "Kontrola ve 2D, samostatně pro každý LEVEL a skupinu (konstrukční linie, most, tunel, podchod). Svislé hrany nevstupují. Křížení je chyba.",
+                "Kontrola ve 2D, samostatně pro každý LEVEL a skupinu (konstrukční linie, most, tunel, podchod). Svislé hrany nevstupují. Souřadnice se porovnávají zaokrouhlené na 2 desetinná místa (cm). Křížení je chyba.",
             ["DtmLineSelfCrossingRule"] = "3.4 Kolize prvků – křížení sebe sama.\n\n" +
-                "Prvek nesmí sám sebe křížit ani překrývat. Povoleno je pouze umístění počátečního a koncového bodu ve stejném bodě. Kontrola ve 2D, chyba.",
+                "Prvek nesmí sám sebe křížit ani překrývat. Povoleno je pouze umístění počátečního a koncového bodu ve stejném bodě. Kontrola ve 2D se souřadnicemi zaokrouhlenými na 2 desetinná místa (cm), chyba.",
             ["DtmZeroSegmentLengthRule"] = "3.5 Nulová délka.\n\nKontrola liniových objektů ZPS. Délka segmentu ve 3D nesmí být rovna 0. Segment o nulové délce je chyba.",
             ["DtmLineDuplicityRule"] = "3.6 Duplicity prvků.\n\n" +
                 "Kontrola liniových objektů ve stejném levelu s identickými vrcholy na úrovni XY (i s obráceným pořadím vrcholů). Duplicitní jsou prvky, u nichž jsou všechny rozdíly Z na stejných XY menší než povolený rozdíl Z (0,12 m). " +

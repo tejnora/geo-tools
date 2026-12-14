@@ -80,14 +80,7 @@ namespace VFK
             : base(null, new StreamingContext())
         {
             AlwaysInvokeNotifyChanged = true;
-            LanguageDictionary dictionary = LanguageConverter.ResolveDictionary();
-            IList<CilImportuEntry> list = new List<CilImportuEntry>
-            {
-                new CilImportuEntry(dictionary.Translate("86", "Text", "DosavadniStav", typeof(string)) as string,
-                    VFKMain.StavData.Pritomnoust),
-                new CilImportuEntry(dictionary.Translate("87", "Text", "NovyStav", typeof(string)) as string,
-                    VFKMain.StavData.Budoucnost)
-            };
+            var list = CreateCilImportuEntries();
             CilImportuEntrie = list[0];
             _cilImportuEntries = new CollectionView(list);
         }
@@ -95,6 +88,29 @@ namespace VFK
         public VFKDataContext(SerializationInfo info, StreamingContext context)
             : base(info, context)
         {
+            _cilImportuEntries = new CollectionView(CreateCilImportuEntries());
+        }
+
+        static IList<CilImportuEntry> CreateCilImportuEntries()
+        {
+            LanguageDictionary dictionary = LanguageConverter.ResolveDictionary();
+            return new List<CilImportuEntry>
+            {
+                new CilImportuEntry(dictionary.Translate("86", "Text", "DosavadniStav", typeof(string)) as string,
+                    VFKMain.StavData.Pritomnoust),
+                new CilImportuEntry(dictionary.Translate("87", "Text", "NovyStav", typeof(string)) as string,
+                    VFKMain.StavData.Budoucnost)
+            };
+        }
+
+        /// <summary>A loaded import target refers to the entry of the offered list again (selection in the import dialog).</summary>
+        protected override void GetDataFromSerializationInfo(SerializationInfo info)
+        {
+            var loaded = CilImportuEntrie;
+            if (loaded == null || _cilImportuEntries == null) return;
+            foreach (CilImportuEntry entry in _cilImportuEntries.SourceCollection)
+                if (entry.StavData == loaded.StavData)
+                    CilImportuEntrie = entry;
         }
 
         protected override void ValidateFields()

@@ -15,6 +15,7 @@ namespace CAD.DTM.Elements
     : IDtmElement
     {
         internal CAD.DTM.Validation.DtmValidationSnapshot ValidationOriginal { get; private set; }
+        internal void RestoreValidationOriginal(CAD.DTM.Validation.DtmValidationSnapshot snapshot) => ValidationOriginal = snapshot;
         internal void CaptureValidationOriginal()
         {
             if (ValidationOriginal == null && (ZapisObjektu == 'r' || ZapisObjektu == 'd'))

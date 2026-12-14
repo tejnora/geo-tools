@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
-using System.Xml;
 using CAD.Export;
 using CAD.Utils;
 using CAD.Canvas.DrawTools;
@@ -12,7 +11,7 @@ using Pen = System.Drawing.Pen;
 
 namespace CAD.Canvas.Layers
 {
-    public class GridLayer : ICanvasLayer, ISerialize
+    public class GridLayer : ICanvasLayer
     {
                 public enum eStyle
         {
@@ -24,25 +23,21 @@ namespace CAD.Canvas.Layers
         private int m_minSize = 15;
         private eStyle m_gridStyle = eStyle.Lines;
         private Color m_color = Color.FromArgb(50, Color.Gray);
-        [XmlSerializable]
         public Size Spacing
         {
             get { return m_spacing; }
             set { m_spacing = value; }
         }
-        [XmlSerializable]
         public int MinSize
         {
             get { return m_minSize; }
             set { m_minSize = value; }
         }
-        [XmlSerializable]
         public eStyle GridStyle
         {
             get { return m_gridStyle; }
             set { m_gridStyle = value; }
         }
-        [XmlSerializable]
         public Color Color
         {
             get { return m_color; }
@@ -173,7 +168,6 @@ namespace CAD.Canvas.Layers
         {
             get { return null; }
         }
-        [XmlSerializable]
         public bool Enabled
         {
             get { return m_enabled; }
@@ -194,16 +188,6 @@ namespace CAD.Canvas.Layers
         public void DeleteObjects(IEnumerable<IDrawObject> objects, List<Tuple<ICanvasLayer, IDrawObject>> deletedObjects)
         {
             throw new NotImplementedException();
-        }
-
-        public void GetObjectData(XmlWriter wr)
-        {
-            wr.WriteStartElement("gridlayer");
-            XmlUtil.WriteProperties(this, wr);
-            wr.WriteEndElement();
-        }
-        public void AfterSerializedIn()
-        {
         }
             }
 }

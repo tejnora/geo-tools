@@ -320,7 +320,7 @@ namespace CAD.Canvas.Layers
             Enabled = info.GetBoolean("Enalbed");
             ViewPointEnable = info.GetBoolean("ViewPointEnable");
             Color = (Color)info.GetValue("Color", typeof(Color));
-            Width = (float)info.GetValue("Width", typeof(float));
+            Width = info.GetDouble("Width");
             VFKMain = info.GetValue("VFKCore", typeof(VFKMain)) as VFKMain;
         }
 

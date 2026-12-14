@@ -207,7 +207,7 @@ namespace CAD.Canvas.Layers
         public DrawingLayer(SerializationInfo info, StreamingContext ctxt)
         {
             Color = (Color)info.GetValue("Color", typeof(Color));
-            Width = (float)info.GetValue("Width", typeof(float));
+            Width = info.GetDouble("Width");
             Name = info.GetString("Name");
             Enabled = info.GetBoolean("Enabled");
             Visible = info.GetBoolean("Visible");

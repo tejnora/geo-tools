@@ -49,6 +49,8 @@ namespace CAD.DTM
         {
             foreach (var g in group.GetElementGroups())
             {
+                // Deleted records stay in the data (a deleted reference record is exported as a deletion) but are not drawn.
+                if (g.IsDeleted) continue;
                 var obj = g.CreateDrawObject();
                 if (obj == null) continue;
                 ((IDtmDrawingElement)obj).Group = this;

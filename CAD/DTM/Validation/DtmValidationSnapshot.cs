@@ -18,6 +18,16 @@ namespace CAD.DTM.Validation
                 .Select(DtmGeometryEditorDialog.Clone).ToList();
         }
 
+        /// <summary>Snapshot restored from a project file.</summary>
+        public DtmValidationSnapshot(int level, List<IDtmGeometry> geometries)
+        {
+            _level = level;
+            _geometries = geometries ?? new List<IDtmGeometry>();
+        }
+
+        public int Level => _level;
+        public IReadOnlyList<IDtmGeometry> Geometries => _geometries;
+
         public DtmValidationItem CreateItem(DtmValidationItem current) => new DtmValidationItem
         {
             Element = current.Element, Group = current.Group, Name = current.Name, IsZps = current.IsZps,

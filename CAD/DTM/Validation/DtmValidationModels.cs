@@ -26,6 +26,8 @@ namespace CAD.DTM.Validation
         public double MinPointToLineDistance { get; set; } = 0.05;
         public double MinAreaSize { get; set; } = 0.05;
         public double GeometryTolerance { get; set; } = 0.001;
+        // Coordinates are compared with the precision of the data (cm) in the line crossing checks 3.3 and 3.4.
+        public int TopologyDecimals { get; set; } = 2;
         public int MaxAccuracyClassForInsert { get; set; } = 3;
         public DateTime MinDate { get; set; } = new DateTime(1900, 1, 1);
 

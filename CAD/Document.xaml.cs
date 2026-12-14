@@ -35,10 +35,19 @@ namespace CAD
             FileName = string.Empty;
             DataModel = new DataModel();
             DataModel.ContentChanged += (_, _) => MarkDtmValidationStale();
-            if (aFileName.Length > 0 && File.Exists(aFileName) && DataModel.Load(aFileName))
+            if (aFileName.Length > 0 && File.Exists(aFileName))
             {
-                Title = aFileName;
-                FileName = aFileName;
+                try
+                {
+                    DataModel.Load(aFileName);
+                    Title = aFileName;
+                    FileName = aFileName;
+                    FitViewWhenReady();
+                }
+                catch (CAD.Persistence.ProjectFileException ex)
+                {
+                    System.Windows.MessageBox.Show(ex.Message, "Otevření projektu", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
             DataModel.AddDrawTool(DrawToolBar.MultiLine.Name, new LineEdit(false));
             DataModel.AddDrawTool(DrawToolBar.Line.Name, new LineEdit(true));
@@ -178,7 +187,21 @@ namespace CAD
             if (FileName == null || FileName.Length == 0)
                 SaveAs();
             else
-                DataModel.Save(FileName);
+                SaveTo(FileName);
+        }
+
+        bool SaveTo(string fileName)
+        {
+            try
+            {
+                DataModel.Save(fileName);
+                return true;
+            }
+            catch (CAD.Persistence.ProjectFileException ex)
+            {
+                System.Windows.MessageBox.Show(ex.Message, "Uložení projektu", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
         }
         public void SaveAs()
         {
@@ -190,11 +213,9 @@ namespace CAD
             if (FileName.Length > 0)
                 dlg.FileName = FileName;
             bool? result = dlg.ShowDialog();
-            if (result == true)
+            if (result == true && SaveTo(dlg.FileName))
             {
                 FileName = dlg.FileName;
-                Title = FileName;
-                DataModel.Save(FileName);
                 Title = FileName;
             }
         }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Windows;
-using System.Xml;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -25,7 +24,7 @@ namespace CAD.Canvas.Layers
         int getImageObjectCount();
     }
 
-    class ImageBackgroundLayer : IImageBackgrounLayer, ICanvasLayer, ISerialize
+    class ImageBackgroundLayer : IImageBackgrounLayer, ICanvasLayer
     {
         public ImageBackgroundLayer()
         {
@@ -145,16 +144,6 @@ namespace CAD.Canvas.Layers
         }
 
         public void DeleteObjects(IEnumerable<IDrawObject> objects, List<Tuple<ICanvasLayer, IDrawObject>> deletedObjects)
-        {
-        }
-
-        public void GetObjectData(XmlWriter wr)
-        {
-            wr.WriteStartElement("backgroundlayer");
-            XmlUtil.WriteProperties(this, wr);
-            wr.WriteEndElement();
-        }
-        public void AfterSerializedIn()
         {
         }
     }

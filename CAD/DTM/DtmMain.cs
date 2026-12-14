@@ -60,6 +60,13 @@ namespace CAD.DTM
             return id;
         }
 
+        /// <summary>Next candidate of <see cref="AllocateUniqueId"/>, kept in a project file.</summary>
+        internal int IdAllocator
+        {
+            get => _idAllocator;
+            set => _idAllocator = value;
+        }
+
         public DtmUdajeOVydeji UdajeOVydeji { get; set; }
         public UdajeOZmenach UdajeOZmenach { get; set; }
         public Dictionary<string, string> IndeticalPointsMapping { get; set; }

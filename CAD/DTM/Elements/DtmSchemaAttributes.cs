@@ -144,6 +144,15 @@ namespace CAD.DTM.Elements
             }
         }
 
+        /// <summary>Replaces all values by values saved in a project file.</summary>
+        internal void Restore(IEnumerable<KeyValuePair<string, string>> values)
+        {
+            _values.Clear();
+            foreach (var pair in values)
+                if (pair.Key != null) _values[pair.Key] = pair.Value;
+            ApplyToLegacyValues();
+        }
+
         public void ApplyToLegacyValues()
         {
             foreach (var pair in _values)

@@ -35,6 +35,15 @@ namespace CAD.DTM
         }
 
         public string Id => "Dtm";
+
+        /// <summary>Visibility of the element groups (layer manager), kept in a project file.</summary>
+        internal IReadOnlyDictionary<string, bool> GroupVisibility => _layers.ToDictionary(l => l.Key, l => l.Value.Visible);
+
+        internal void RestoreGroupVisibility(IReadOnlyDictionary<string, bool> visibility)
+        {
+            foreach (var (name, visible) in visibility)
+                if (_layers.TryGetValue(name, out var layer)) layer.Visible = visible;
+        }
         /// <summary>
         /// Areas are filled with an opaque color, so they are drawn first, then lines and points on top.
         /// Otherwise a point (e.g. a definition point of a building) hides under an area drawn after it.

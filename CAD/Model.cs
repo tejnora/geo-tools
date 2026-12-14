@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.IO;
 using System.Reflection;
 using System.Drawing;
@@ -69,7 +67,6 @@ namespace CAD.Canvas
             get { return _undoBuffer.Dirty; }
         }
 
-        [XmlSerializable]
         public UnitPoint CenterPoint
         {
             get { return _centerPoint; }
@@ -83,7 +80,6 @@ namespace CAD.Canvas
         DtmDrawingLayerMain _dtmDrawingLayerMain;
 
 
-        [XmlSerializable]
         public double Zoom
         {
             get { return _zoom; }
@@ -534,78 +530,49 @@ namespace CAD.Canvas
             return string.Format("SlaveId{0}", _slaveCounter++);
         }
 
+        /// <summary>Saves the complete state of the document (drawing, VFK and DTM data) to a project file.</summary>
+        /// <exception cref="CAD.Persistence.ProjectFileException">The project cannot be written.</exception>
         public void Save(string filename)
         {
-            try
-            {
-                using (Stream stream = File.Open(filename, FileMode.Create))
-                {
-                    BinaryWriter bw = new BinaryWriter(stream);
-                    int layerCount = 0;
-                    foreach (ICanvasLayer layer in _layers)
-                    {
-                        if (layer is ISerializable)
-                            layerCount++;
-                    }
-
-                    bw.Write(layerCount);
-                    BinaryFormatter bin = new BinaryFormatter();
-                    foreach (ICanvasLayer layer in _layers)
-                    {
-                        if (layer is ISerializable)
-                            bin.Serialize(stream, layer);
-                    }
-                }
-
-                _undoBuffer.Dirty = false;
-            }
-            catch (IOException)
-            {
-                throw new UnExpectException();
-            }
+            CAD.Persistence.ProjectFile.Save(filename, _layers, ActiveLayer, DtmMain);
+            _undoBuffer.Dirty = false;
         }
 
-        public bool Load(string filename)
+        /// <summary>Replaces the content of the model by a project file.</summary>
+        /// <exception cref="CAD.Persistence.ProjectFileException">The file is not a readable project; the model is unchanged.</exception>
+        public void Load(string filename)
         {
-            try
-            {
-                using (Stream stream = File.Open(filename, FileMode.Open))
-                {
-                    BinaryReader bw = new BinaryReader(stream);
-                    int layerCount = bw.ReadInt32();
-                    BinaryFormatter bin = new BinaryFormatter();
-                    _layers.Clear();
-                    for (int i = 0; i < layerCount; i++)
-                    {
-                        var canvasLayer = (ICanvasLayer)bin.Deserialize(stream);
-                        if (canvasLayer is VFKDrawingLayerMain)
-                        {
-                            _vfkDrawingLayerMain = (VFKDrawingLayerMain)canvasLayer;
-                            VfkMain = _vfkDrawingLayerMain.VFKMain;
-                        }
-
-                        _layers.Add(canvasLayer);
-                    }
-                }
-
-                return true;
-            }
-            catch (IOException)
-            {
+            var content = CAD.Persistence.ProjectFile.Load(filename);
+            _layers.Clear();
+            _layers.AddRange(content.Layers);
+            if (_layers.Count == 0)
                 DefaultLayer();
-            }
-
-            return false;
+            _vfkDrawingLayerMain = content.VfkLayer;
+            VfkMain = _vfkDrawingLayerMain?.VFKMain;
+            VfkMain?.AttachModel(this);
+            DtmMain = content.DtmMain;
+            _dtmDrawingLayerMain = content.DtmLayer;
+            _activeLayer = content.ActiveLayer ?? _layers[0];
+            ClearSelectedObjects();
+            _undoBuffer.Clear();
+            _undoBuffer.Dirty = false;
+            NotifyContentChanged();
         }
-
-
 
         public void OnImportVfk(VFKDataContext aDataContext)
         {
+            var vfkMain = new VFKMain(aDataContext, this);
+            vfkMain.VFKOpenFile();
+            AttachImportedVfk(vfkMain);
+        }
+
+        /// <summary>Shows VFK data read into <paramref name="vfkMain"/> as the first layer of the model.</summary>
+        internal void AttachImportedVfk(VFKMain vfkMain)
+        {
             if (_layers[0] is VFKDrawingLayerMain)
                 _layers.RemoveAt(0);
-            VfkMain = new VFKMain(aDataContext, this);
-            VfkMain.VFKOpenFile();
+            VfkMain = vfkMain;
+            VfkMain.AttachModel(this);
             VfkMain.ImportEditedParcel();
             _vfkDrawingLayerMain = new VFKDrawingLayerMain(VfkMain);
             _layers.Insert(0, _vfkDrawingLayerMain);

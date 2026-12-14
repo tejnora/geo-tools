@@ -104,7 +104,15 @@ namespace CAD.DTM.Validation.Rules
             return item.Level + "|" + (special ?? key);
         }
 
-        public static List<DtmSegment> Segments(DtmValidationContext ctx, IEnumerable<DtmValidationItem> items)
+        /// <summary>Coordinates rounded to the precision of the data (cm), so that differences below it do not count.</summary>
+        public static DtmPoint Round(DtmPoint p, int decimals) => new DtmPoint
+        {
+            X = Math.Round(p.X, decimals, MidpointRounding.AwayFromZero),
+            Y = Math.Round(p.Y, decimals, MidpointRounding.AwayFromZero),
+            Z = Math.Round(p.Z, decimals, MidpointRounding.AwayFromZero)
+        };
+
+        public static List<DtmSegment> Segments(DtmValidationContext ctx, IEnumerable<DtmValidationItem> items, int? decimals = null)
         {
             var list = new List<DtmSegment>();
             foreach (var item in items)
@@ -114,6 +122,7 @@ namespace CAD.DTM.Validation.Rules
                 {
                     var pts = g.Points;
                     if (pts == null) continue;
+                    if (decimals != null) pts = pts.Select(p => Round(p, decimals.Value)).ToList();
                     for (var i = 0; i + 1 < pts.Count; i++)
                         list.Add(new DtmSegment
                         {
@@ -215,8 +224,9 @@ namespace CAD.DTM.Validation.Rules
         protected override void Check(DtmValidationContext ctx, DtmRuleResult result)
         {
             var eps = ctx.Settings.GeometryTolerance;
+            var decimals = ctx.Settings.TopologyDecimals;
             var count = 0;
-            foreach (var pair in DtmTopologyHelper.Pairs(DtmTopologyHelper.Segments(ctx, ctx.Lines), eps))
+            foreach (var pair in DtmTopologyHelper.Pairs(DtmTopologyHelper.Segments(ctx, ctx.Lines, decimals), eps))
             {
                 var a = pair.Item1;
                 var b = pair.Item2;
@@ -225,18 +235,20 @@ namespace CAD.DTM.Validation.Rules
                 var rel = DtmGeometryMath.Relate(a.A, a.B, b.A, b.B, eps);
                 if (rel.Kind != DtmSegmentRelationKind.Point) continue;
                 var p = new DtmPoint { X = rel.X, Y = rel.Y };
-                if (IsEnd(a.Item, p, eps) && IsEnd(b.Item, p, eps)) continue;
+                if (IsEnd(a.Item, p, eps, decimals) && IsEnd(b.Item, p, eps, decimals)) continue;
                 if (count++ < DtmTopologyHelper.MaxIssues)
                     result.AddObjectError(a.Item, $"Kříží se s {b.Item.Name} v místě {DtmTopologyHelper.Coord(rel.X, rel.Y)}.");
             }
         }
 
-        static bool IsEnd(DtmValidationItem item, DtmPoint p, double eps)
+        static bool IsEnd(DtmValidationItem item, DtmPoint p, double eps, int decimals)
         {
             foreach (var g in item.Geometries.OfType<DtmCurveGeometry>())
             {
                 if (g.Points == null || g.Points.Count == 0) continue;
-                if (DtmGeometryMath.Distance2D(g.Points[0], p) <= eps || DtmGeometryMath.Distance2D(g.Points[g.Points.Count - 1], p) <= eps)
+                var first = DtmTopologyHelper.Round(g.Points[0], decimals);
+                var last = DtmTopologyHelper.Round(g.Points[g.Points.Count - 1], decimals);
+                if (DtmGeometryMath.Distance2D(first, p) <= eps || DtmGeometryMath.Distance2D(last, p) <= eps)
                     return true;
             }
             return false;
@@ -255,8 +267,8 @@ namespace CAD.DTM.Validation.Rules
             {
                 foreach (var g in item.Geometries.OfType<DtmCurveGeometry>())
                 {
-                    var pts = g.Points;
-                    if (pts == null) continue;
+                    if (g.Points == null) continue;
+                    var pts = g.Points.Select(p => DtmTopologyHelper.Round(p, ctx.Settings.TopologyDecimals)).ToList();
                     var found = false;
                     for (var i = 0; i + 1 < pts.Count && !found; i++)
                         for (var j = i + 2; j + 1 < pts.Count && !found; j++)

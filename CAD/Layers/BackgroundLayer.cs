@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
-using System.Xml;
 using CAD.Export;
 using CAD.Utils;
 using GeoBase.Utils;
@@ -10,7 +9,7 @@ using Color = System.Drawing.Color;
 
 namespace CAD.Canvas.Layers
 {
-    public class BackgroundLayer : ICanvasLayer, ISerialize
+    public class BackgroundLayer : ICanvasLayer
     {
                 public BackgroundLayer()
         {
@@ -18,7 +17,6 @@ namespace CAD.Canvas.Layers
         }
                         SolidBrush _backgroundBrush;
         Color _color = Color.Black;
-        [XmlSerializable]
         public Color Color
         {
             get { return _color; }
@@ -97,16 +95,6 @@ namespace CAD.Canvas.Layers
         }
 
         public void DeleteObjects(IEnumerable<IDrawObject> objects, List<Tuple<ICanvasLayer, IDrawObject>> deletedObjects)
-        {
-        }
-
-        public void GetObjectData(XmlWriter wr)
-        {
-            wr.WriteStartElement("backgroundlayer");
-            XmlUtil.WriteProperties(this, wr);
-            wr.WriteEndElement();
-        }
-        public void AfterSerializedIn()
         {
         }
             }

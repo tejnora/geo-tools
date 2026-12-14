@@ -114,11 +114,9 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Reflection;
 using System.IO;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Globalization;
 using System.Diagnostics;
 using System.ComponentModel;
-using System.Xml.Serialization;
 using System.Collections.Specialized;
 using System.Collections;
 
@@ -231,257 +229,6 @@ namespace GeoBase.Utils
         }
     }
 
-    [AttributeUsage(AttributeTargets.All, AllowMultiple = true, Inherited = false)]
-    public class RedirectTypeAttribute : Attribute
-    {
-        public RedirectTypeAttribute(string originalAssemblyName, string originalTypeName)
-        {
-            OriginalAssemblyName = originalAssemblyName;
-            OriginalTypeName = originalTypeName;
-        }
-
-        public string OriginalAssemblyName { get; private set; }
-        public string NewAssemblyName { get; set; }
-        public string OriginalTypeName { get; private set; }
-        public string NewTypeName { get; set; }
-        public string OriginalType
-        {
-            get { return TypeHelper.FormatType(OriginalAssemblyName, OriginalTypeName); }
-        }
-        public string TypeToLoad
-        {
-            get
-            {
-                var assemblyToLoad = string.IsNullOrEmpty(NewAssemblyName) ? OriginalAssemblyName : NewAssemblyName;
-                var typeToLoad = string.IsNullOrEmpty(NewTypeName) ? OriginalTypeName : NewTypeName;
-                return TypeHelper.FormatType(assemblyToLoad, typeToLoad);
-            }
-        }
-    }
-
-    public static class TypeHelper
-    {
-        public static string FormatType(string assembly, string type)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0}, {1}", type, assembly);
-        }
-
-        public static string FormatInnerTypes(string[] innerTypes)
-        {
-            var result = string.Empty;
-            for (var i = 0; i < innerTypes.Length; i++)
-            {
-                result += string.Format(CultureInfo.InvariantCulture, "[{0}]", innerTypes[i]);
-                if (i < innerTypes.Length - 1) result += ",";
-            }
-            return result;
-        }
-    }
-
-    public sealed class RedirectDeserializationBinder : System.Runtime.Serialization.SerializationBinder
-    {
-        private readonly Dictionary<string, RedirectTypeAttribute> _redirectAttributes = new Dictionary<string, RedirectTypeAttribute>();
-
-        public RedirectDeserializationBinder()
-            : this(AppDomain.CurrentDomain) { }
-
-        public RedirectDeserializationBinder(AppDomain appDomain)
-        {
-            Initialize(appDomain.GetAssemblies().Select(assembly => assembly.Location).ToArray());
-        }
-
-        public RedirectDeserializationBinder(string[] assemblies)
-        {
-            Initialize(assemblies);
-        }
-
-        private void Initialize(IEnumerable<string> assemblies)
-        {
-            var attributeType = typeof(RedirectTypeAttribute);
-            foreach (string assemblyLocation in assemblies)
-            {
-                if (!File.Exists(assemblyLocation)) continue;
-                var assembly = Assembly.LoadFile(assemblyLocation);
-                if (assembly == null) continue;
-                foreach (var type in assembly.GetTypes())
-                {
-                    InitializeAttributes(type, (RedirectTypeAttribute[])type.GetCustomAttributes(attributeType, true));
-                    foreach (var member in type.GetMembers())
-                    {
-                        InitializeAttributes(member, (RedirectTypeAttribute[])member.GetCustomAttributes(attributeType, true));
-                    }
-                }
-            }
-        }
-
-        private void InitializeAttributes(object decoratedObject, RedirectTypeAttribute[] attributes)
-        {
-            Type type = null;
-            if (attributes.Length == 0) return;
-            if (decoratedObject is Type)
-            {
-                type = decoratedObject as Type;
-            }
-            else if (decoratedObject is MemberInfo)
-            {
-            }
-            foreach (var attribute in attributes)
-            {
-                if (type != null)
-                {
-                    var typeName = TypeHelper.FormatType(type.Assembly.FullName, type.FullName);
-                    typeName = ConvertTypeToVersionIndependentType(typeName);
-                    string finalTypeName, finalAssemblyName = string.Empty;
-                    SplitType(typeName, out finalAssemblyName, out finalTypeName);
-                    attribute.NewTypeName = finalTypeName;
-                    attribute.NewAssemblyName = finalAssemblyName;
-                }
-                if (_redirectAttributes.ContainsKey(attribute.OriginalType))
-                {
-                    Trace.TraceWarning("A redirect for type '{0}' is already added to '{1}'. The redirect to '{2}' will not be added.",
-                        attribute.OriginalType, _redirectAttributes[attribute.OriginalType].TypeToLoad, attribute.TypeToLoad);
-                }
-                else
-                {
-                    _redirectAttributes.Add(attribute.OriginalType, attribute);
-                }
-            }
-        }
-
-        public override Type BindToType(string assemblyName, string typeName)
-        {
-            var currentType = TypeHelper.FormatType(assemblyName, typeName);
-            var currentTypeVersionIndependent = ConvertTypeToVersionIndependentType(currentType);
-            var newType = ConvertTypeToNewType(currentTypeVersionIndependent);
-            var typeToDeserialize = LoadType(newType) ?? (LoadType(currentTypeVersionIndependent) ?? LoadType(currentType));
-            return typeToDeserialize;
-        }
-
-        private static Type LoadType(string type)
-        {
-            try
-            {
-                return Type.GetType(type);
-            }
-            catch (Exception ex)
-            {
-                Trace.TraceWarning("Failed to load type '{1}'.{0}{0}Additional details:{0}{2}", Environment.NewLine, type, ex.ToString());
-            }
-            return null;
-        }
-
-        private static void SplitType(string type, out string assemblyName, out string typeName)
-        {
-            var splitterPos = type.IndexOf(", ");
-            typeName = (splitterPos != -1) ? type.Substring(0, splitterPos).Trim() : type;
-            assemblyName = (splitterPos != -1) ? type.Substring(splitterPos + 1).Trim() : type;
-        }
-
-        private static string ConvertTypeToVersionIndependentType(string type)
-        {
-            const string InnerTypesEnd = ",";
-            var newType = type;
-            var innerTypes = GetInnerTypes(newType);
-            if (innerTypes.Length > 0)
-            {
-                newType = newType.Replace(string.Format(CultureInfo.InvariantCulture, "[{0}]", TypeHelper.FormatInnerTypes(innerTypes)), string.Empty);
-                for (var i = 0; i < innerTypes.Length; i++)
-                {
-                    innerTypes[i] = ConvertTypeToVersionIndependentType(innerTypes[i]);
-                }
-            }
-
-            string typeName, assemblyName = string.Empty;
-            SplitType(newType, out assemblyName, out typeName);
-            var splitterPos = assemblyName.IndexOf(", ");
-            if (splitterPos != -1) assemblyName = assemblyName.Substring(0, splitterPos);
-            newType = TypeHelper.FormatType(assemblyName, typeName);
-            if (innerTypes.Length > 0)
-            {
-                var innerTypesIndex = newType.IndexOf(InnerTypesEnd);
-                if (innerTypesIndex >= 0)
-                {
-                    newType = newType.Insert(innerTypesIndex, string.Format(CultureInfo.InvariantCulture, "[{0}]", TypeHelper.FormatInnerTypes(innerTypes)));
-                }
-            }
-            return newType;
-        }
-
-        private string ConvertTypeToNewType(string type)
-        {
-            const string InnerTypesEnd = ",";
-            var newType = type;
-            var innerTypes = GetInnerTypes(newType);
-            if (innerTypes.Length > 0)
-            {
-                newType = newType.Replace(string.Format(CultureInfo.InvariantCulture, "[{0}]", TypeHelper.FormatInnerTypes(innerTypes)), string.Empty);
-                for (var i = 0; i < innerTypes.Length; i++)
-                {
-                    innerTypes[i] = ConvertTypeToNewType(innerTypes[i]);
-                }
-            }
-            if (_redirectAttributes.ContainsKey(newType))
-            {
-                newType = _redirectAttributes[newType].TypeToLoad;
-            }
-            if (innerTypes.Length > 0)
-            {
-                var innerTypesIndex = newType.IndexOf(InnerTypesEnd);
-                if (innerTypesIndex >= 0)
-                {
-                    newType = newType.Insert(innerTypesIndex, string.Format(CultureInfo.InvariantCulture, "[{0}]", TypeHelper.FormatInnerTypes(innerTypes)));
-                }
-            }
-            return newType;
-        }
-
-        private static string[] GetInnerTypes(string type)
-        {
-            const char InnerTypeCountStart = '`';
-            const char InnerTypeCountEnd = '[';
-            const string AllTypesStart = "[[";
-            const char SingleTypeStart = '[';
-            const char SingleTypeEnd = ']';
-            var innerTypes = new List<string>();
-            var innerTypeCount = 0;
-            var countIndex = type.IndexOf(InnerTypeCountStart);
-            if (countIndex == -1) return innerTypes.ToArray();
-            if (!type.Contains(AllTypesStart)) return innerTypes.ToArray();
-            var innerTypeCountEnd = type.IndexOf(InnerTypeCountEnd);
-            innerTypeCount = int.Parse(type.Substring(countIndex + 1, innerTypeCountEnd - countIndex - 1));
-            type = type.Substring(innerTypeCountEnd + 1);
-            for (var i = 0; i < innerTypeCount; i++)
-            {
-                var innerTypeStart = type.IndexOf(SingleTypeStart);
-                var innerTypeEnd = innerTypeStart + 1;
-                var openings = 1;
-                while (openings > 0)
-                {
-                    switch (type[innerTypeEnd])
-                    {
-                        case SingleTypeStart:
-                            openings++;
-                            break;
-                        case SingleTypeEnd:
-                            openings--;
-                            break;
-                    }
-
-                    if (openings > 0) innerTypeEnd++;
-                }
-                innerTypes.Add(type.Substring(innerTypeStart + 1, innerTypeEnd - innerTypeStart - 1));
-                type = type.Substring(innerTypeEnd + 1);
-            }
-            return innerTypes.ToArray();
-        }
-    }
-
-    public enum SerializationMode
-    {
-        Xml,
-        Binary
-    }
-
     [Serializable]
     public abstract class DataObjectBase<T> : ISerializable, INotifyPropertyChanged, IDataErrorInfo, ICloneable, IDeserializationCallback, IEditableObject
     {
@@ -498,13 +245,7 @@ namespace GeoBase.Utils
             }
             private void CreateBackup()
             {
-                using (var stream = new MemoryStream())
-                {
-                    var binaryFormatter = new BinaryFormatter();
-                    binaryFormatter.Serialize(stream, _object.ConvertDictionaryToList(_object._propertyValues));
-                    stream.Seek(0, 0);
-                    _propertyValuesBackup = _object.ConvertListToDictionary((List<KeyValuePair<string, object>>)binaryFormatter.Deserialize(stream));
-                }
+                _propertyValuesBackup = _object._propertyValues.ToDictionary(p => p.Key, p => CloneValue(p.Value));
                 _objectValuesBackup = new Dictionary<string, object>();
                 _objectValuesBackup.Add(IsDirty, _object.IsDirty);
             }
@@ -540,7 +281,6 @@ namespace GeoBase.Utils
         protected bool AlwaysInvokeNotifyChanged { get; set; }
         public bool HandlePropertyAndCollectionChanges { get; set; }
         public bool AutomaticallyValidateOnPropertyChanged { get; set; }
-        public SerializationMode Mode { get; set; }
         public bool IsDirty { get; protected set; }
         public bool HasErrors
         {
@@ -557,104 +297,6 @@ namespace GeoBase.Utils
             get { return _businessErrors.Count; }
         }
         protected bool DeserializationSucceeded { get; private set; }
-
-        public static T Load(string fileName)
-        {
-            return Load(fileName, SerializationMode.Binary);
-        }
-
-        public static T Load(string fileName, SerializationMode mode)
-        {
-            using (Stream stream = new FileStream(fileName, System.IO.FileMode.Open))
-            {
-                return Load(stream, mode);
-            }
-        }
-
-        public static T Load(Stream stream)
-        {
-            return Load(stream, SerializationMode.Binary);
-        }
-
-        public static T Load(Stream stream, SerializationMode mode)
-        {
-            object result = null;
-            switch (mode)
-            {
-                case SerializationMode.Binary:
-                    var binaryDeserializationSucceeded = false;
-                    var currentStreamPosition = stream.Position;
-                    try
-                    {
-                        var binaryFormatter = new BinaryFormatter();
-                        result = binaryFormatter.Deserialize(stream);
-                        binaryDeserializationSucceeded = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        Trace.TraceError("Failed to deserialize the binary object. Trying with custom binder now.{0}{0}Details:{0}{1}", Environment.NewLine, ex.ToString());
-                    }
-                    if (!binaryDeserializationSucceeded)
-                    {
-                        var customBinaryFormatter = new BinaryFormatter();
-                        customBinaryFormatter.Binder = new RedirectDeserializationBinder();
-                        stream.Position = currentStreamPosition;
-                        result = customBinaryFormatter.Deserialize(stream);
-                    }
-                    break;
-
-                case SerializationMode.Xml:
-                    var xmlSerializer = new XmlSerializer(typeof(T));
-                    result = xmlSerializer.Deserialize(stream);
-                    break;
-            }
-
-            if ((result != null) && (result is DataObjectBase<T>))
-            {
-                ((DataObjectBase<T>)result).Mode = mode;
-            }
-            return (T)result;
-        }
-
-        public void Save(string fileName)
-        {
-            Save(fileName, Mode);
-        }
-
-        public void Save(string fileName, SerializationMode mode)
-        {
-            var fileInfo = new FileInfo(fileName);
-            if (!Directory.Exists(fileInfo.DirectoryName))
-            {
-                Directory.CreateDirectory(fileInfo.DirectoryName);
-            }
-            using (Stream stream = new FileStream(fileName, FileMode.Create))
-            {
-                Save(stream, mode);
-            }
-        }
-
-        public void Save(Stream stream)
-        {
-            Save(stream, Mode);
-        }
-
-        public void Save(Stream stream, SerializationMode mode)
-        {
-            switch (mode)
-            {
-                case SerializationMode.Binary:
-                    var binaryFormatter = new BinaryFormatter();
-                    binaryFormatter.Serialize(stream, this);
-                    break;
-
-                case SerializationMode.Xml:
-                    var xmlSerializer = new XmlSerializer(GetType());
-                    xmlSerializer.Serialize(stream, this);
-                    break;
-            }
-            IsDirty = false;
-        }
 
         protected static PropertyData RegisterProperty(string name, Type type, object defaultValue)
         {
@@ -935,7 +577,6 @@ namespace GeoBase.Utils
             DeserializationSucceeded = false;
             HandlePropertyAndCollectionChanges = true;
             AutomaticallyValidateOnPropertyChanged = true;
-            Mode = SerializationMode.Binary;
             IsDirty = false;
             if (info == null)
             {
@@ -1050,25 +691,21 @@ namespace GeoBase.Utils
             return result;
         }
 
+        /// <summary>Copy with its own property values; values implementing <see cref="ICloneable"/> are cloned.</summary>
         public object Clone()
         {
-            Object clone = null;
-            try
-            {
-                var stream = new MemoryStream();
-                var formatter = new BinaryFormatter();
-                formatter.Serialize(stream, this);
-                stream.Seek(0, 0);
-                clone = formatter.Deserialize(stream);
-                stream.Close();
-            }
-            catch (Exception ex)
-            {
-                Trace.TraceError(ex.ToString());
-            }
-
+            var clone = (DataObjectBase<T>)MemberwiseClone();
+            clone.PropertyChanged = null;
+            clone._propertyValues = _propertyValues.ToDictionary(p => p.Key, p => CloneValue(p.Value));
+            clone._fieldErrors = new Dictionary<string, string>(_fieldErrors);
+            clone._businessErrors = new List<string>(_businessErrors);
+            clone._backup = null;
+            clone.SubscribedToEvents = false;
+            clone.SubscribeToEvents();
             return clone;
         }
+
+        static object CloneValue(object value) => value is ICloneable cloneable && value is not string ? cloneable.Clone() : value;
 
         string IDataErrorInfo.Error
         {
