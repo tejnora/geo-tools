@@ -89,7 +89,8 @@ namespace CAD.VFK.GUI
         }
         private string AdjustToString(string value, int pad)
         {
-            var number = double.Parse(value, CultureInfo.InvariantCulture);
+            // Hodnota muze prijit s desetinnou carkou (1040552,91) i teckou (1040552.91).
+            var number = double.Parse(value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
             var res = string.Format(CultureInfo.InvariantCulture, "{0:0.00}", number);
             return res.PadLeft(pad, '0');
         }

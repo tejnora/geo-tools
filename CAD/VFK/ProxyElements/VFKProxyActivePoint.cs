@@ -60,17 +60,22 @@ namespace VFK
                 }
             }
         }
+        // Souradnice prijimame s desetinnou carkou i teckou; carka nesmi byt brana jako oddelovac tisicu.
+        private static double ParseCoordinate(string value)
+        {
+            return double.Parse(value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
         public string SouradniceObrazuY
         {
             get
             {
-                return VfkSobrItem.SOURADNICE_Y.ToString();
+                return VfkSobrItem.SOURADNICE_Y.ToString(CultureInfo.InvariantCulture);
             }
             set
             {
                 try
                 {
-                    VfkSobrItem.SOURADNICE_Y = Convert.ToDouble(value,CultureInfo.InvariantCulture);
+                    VfkSobrItem.SOURADNICE_Y = ParseCoordinate(value);
                 }
                 catch (Exception)
                 {
@@ -82,13 +87,13 @@ namespace VFK
         {
             get
             {
-                return VfkSobrItem.SOURADNICE_X.ToString();
+                return VfkSobrItem.SOURADNICE_X.ToString(CultureInfo.InvariantCulture);
             }
             set
             {
                 try
                 {
-                    VfkSobrItem.SOURADNICE_X = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                    VfkSobrItem.SOURADNICE_X = ParseCoordinate(value);
                 }
                 catch (Exception)
                 {
@@ -100,13 +105,13 @@ namespace VFK
         {
             get
             {
-                return VfkSpolItem.SOURADNICE_X.ToString();
+                return VfkSpolItem.SOURADNICE_X.ToString(CultureInfo.InvariantCulture);
             }
             set
             {
                 try
                 {
-                    VfkSpolItem.SOURADNICE_X = Convert.ToDouble(value,CultureInfo.InvariantCulture);
+                    VfkSpolItem.SOURADNICE_X = ParseCoordinate(value);
                 }
                 catch (Exception)
                 {
@@ -118,13 +123,13 @@ namespace VFK
         {
             get
             {
-                return VfkSpolItem.SOURADNICE_Y.ToString();
+                return VfkSpolItem.SOURADNICE_Y.ToString(CultureInfo.InvariantCulture);
             }
             set
             {
                 try
                 {
-                    VfkSpolItem.SOURADNICE_Y = Convert.ToDouble(value,CultureInfo.InvariantCulture);
+                    VfkSpolItem.SOURADNICE_Y = ParseCoordinate(value);
                 }
                 catch (Exception)
                 {
